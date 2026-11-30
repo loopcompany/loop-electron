@@ -7,6 +7,16 @@ import { uri } from '@services/URL';
 import { setLanguage } from '@slices/languageSlice';
 import { createRealtimeClient } from '@services/realtime/client';
 import { setLanguageMetadata } from '@services/localizationRegistry';
+// Consume the site language before React Navigation reads the initial URL.
+const linkedLanguage=(()=>{
+ if(Platform.OS!=='web' || typeof window==='undefined')return null;
+ const url=new URL(window.location.href);
+ const code=url.searchParams.get('lang');
+ if(!code || !/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$/.test(code))return null;
+ url.searchParams.delete('lang');
+ window.history.replaceState(window.history.state,'',url);
+ return code;
+})();
 const defaults=[{code:'fa',native_name:'فارسی',direction:'rtl'},{code:'en',native_name:'English',direction:'ltr'}];
 const Context=createContext({languages:defaults,openLanguagePicker:()=>{},selectLanguage:()=>{}});
 export const useLocalization=()=>useContext(Context);
@@ -17,7 +27,8 @@ export default function LocalizationProvider({ children, app='customer' }) {
  const [language,setCurrentLanguage]=useState(i18n.language || 'fa');
  const [revision,setRevision]=useState(0);
  const base=useRef(Object.fromEntries(['fa','en'].map((lng)=>[lng,JSON.parse(JSON.stringify(i18n.getResourceBundle(lng,'translation') || {}))])));
- const generation=useRef(0),locale=useRef(i18n.language || 'fa'),alive=useRef(true),latest=useRef(null);
+ const generation=useRef(0),locale=useRef(i18n.language || 'fa'),alive=useRef(true);
+ const cacheKey=useCallback((code)=>'localization-cache-'+app+'-'+code,[app]);
  const apply=useCallback(async(data,selected)=>{
   if(!alive.current)return;
   i18n.options.nsSeparator=false;
@@ -25,8 +36,9 @@ export default function LocalizationProvider({ children, app='customer' }) {
   const next=available.some((entry)=>entry.code===selected)?selected:'fa';
   setLanguageMetadata(available);setLanguages(available);
   for(const [lng,bundles] of Object.entries(data.resources||{})) {
+   const filtered=Object.fromEntries(Object.entries(bundles?.translation||{}).filter(([,v])=>v!==null && v!==undefined && String(v).trim()!==''));
    i18n.removeResourceBundle(lng,'translation');
-   i18n.addResourceBundle(lng,'translation',{...(base.current[lng]||{}),...(bundles.translation||{})},true,true);
+   i18n.addResourceBundle(lng,'translation',{...(base.current[lng]||{}),...filtered},true,true);
   }
   locale.current=next;setCurrentLanguage(next);setRevision(data.revision||0);
   await i18n.changeLanguage(next);
@@ -39,23 +51,39 @@ export default function LocalizationProvider({ children, app='customer' }) {
   if(!response.ok)throw new Error('Localization unavailable');
   const data=await response.json();
   if(request!==generation.current || !alive.current)return data;
-  latest.current=data;
   await apply(data,data.locale || selected);
-  AsyncStorage.setItem('localization-cache-'+app,JSON.stringify(data)).catch(()=>{});
+  AsyncStorage.setItem(cacheKey(data.locale || selected),JSON.stringify(data)).catch(()=>{});
   return data;
- },[app,apply]);
+ },[app,apply,cacheKey]);
+ const applyCachedLanguage=useCallback(async(code,request)=>{
+  const raw=await AsyncStorage.getItem(cacheKey(code)).catch(()=>null)
+    || await AsyncStorage.getItem('localization-cache-'+app).catch(()=>null);
+  let data;
+  try {data=raw && JSON.parse(raw);}catch {}
+  if(request!==generation.current || !alive.current)return;
+  if(data?.locale===code){await apply(data,code);return;}
+  // Keep the selected locale even during an outage. i18next falls back per key.
+  setCurrentLanguage(code);
+  await i18n.changeLanguage(code);
+  dispatch(setLanguage(code));
+  AsyncStorage.setItem('language',code).catch(()=>{});
+ },[app,apply,cacheKey,dispatch]);
  const selectLanguage=useCallback(async(code)=>{
   setVisible(false);
-  try {await load(code);}catch {locale.current=code;setCurrentLanguage(code);await i18n.changeLanguage(code);dispatch(setLanguage(code));}
-  AsyncStorage.setItem('language',locale.current).catch(()=>{});
- },[load,dispatch]);
+  locale.current=code;
+  const request=generation.current+1;
+  try {await load(code);}catch {await applyCachedLanguage(code,request);}
+ },[load,applyCachedLanguage]);
  useEffect(()=>{
   alive.current=true;let client;
   (async()=>{
-   const saved=await AsyncStorage.getItem('language').catch(()=>null);if(saved)locale.current=saved;
-   const cached=await AsyncStorage.getItem('localization-cache-'+app).catch(()=>null);
-   if(cached){try{const data=JSON.parse(cached);if(data.locale===locale.current)await apply(data,locale.current);}catch{}}
-   try {await load(locale.current);}catch{}
+   const request=generation.current;
+   const saved=await AsyncStorage.getItem('language').catch(()=>null);
+   if(request===generation.current && alive.current){
+    locale.current=linkedLanguage || saved || locale.current;
+    await applyCachedLanguage(locale.current,request);
+    if(request===generation.current && alive.current){try {await load(locale.current);}catch{}}
+   }
    if(!alive.current)return;
    client=createRealtimeClient({
     config:async()=>{const data=await load(locale.current);return data.realtime || {enabled:false};},
@@ -69,7 +97,18 @@ export default function LocalizationProvider({ children, app='customer' }) {
    else if(state==='background')client?.stop();
   });
   return()=>{alive.current=false;generation.current++;subscription.remove();client?.stop();};
- },[app,apply,load]);
+ },[load,applyCachedLanguage]);
+ useEffect(()=>{
+  window.loopDesktop?.setContextMenuLabels?.({
+   cut:i18n.t('برش',{lng:language,defaultValue:'برش'}),
+   copy:i18n.t('کپی',{lng:language,defaultValue:'کپی'}),
+   paste:i18n.t('چسباندن',{lng:language,defaultValue:'چسباندن'}),
+   selectAll:i18n.t('انتخاب همه',{lng:language,defaultValue:'انتخاب همه'}),
+  });
+ },[language,revision]);
+ useEffect(()=>{
+  if(Platform.OS==='web' && typeof document!=='undefined')document.documentElement.lang=language;
+ },[language]);
  return <Context.Provider value={{languages,language,revision,selectLanguage,openLanguagePicker:()=>setVisible(true)}}>
   {children}
   <Modal transparent visible={visible} animationType="fade" onRequestClose={()=>setVisible(false)}>

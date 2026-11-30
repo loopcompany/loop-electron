@@ -62,7 +62,7 @@ function DockButton({ icon, label, active, onPress, lang }) {
 
 export default function Footer() {
   const navigation = useNavigation();
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const lang = i18n.language;
 
   const currentRoute = useNavigationState((state) => {
@@ -162,7 +162,7 @@ export default function Footer() {
         style={[styles.menuItemText, { fontFamily: getFontFamily("bold", lang) }]}
         numberOfLines={1}
       >
-        {item.title}
+        {t(item.title, { defaultValue: item.title })}
       </Text>
       <Ionicons name="chevron-back" size={14} color={colors.white.bgColor(0.35)} />
     </Pressable>
@@ -234,7 +234,7 @@ export default function Footer() {
                 <DockButton
                   key={item.key}
                   icon={item.icon}
-                  label={item.label}
+                  label={t(item.label, { defaultValue: item.label })}
                   lang={lang}
                   active={isActive(item)}
                   onPress={() => handlePress(item)}

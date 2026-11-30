@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('loopDesktop', {
   /** 'overlay': the app draws its own title bar (Windows); 'native': the OS frame. */
   titleBar: argValue('loop-title-bar') || 'native',
   electronVersion: process.versions.electron,
+  setContextMenuLabels: (labels) => ipcRenderer.send('loop:context-menu:labels', labels),
   updates: {
     check: () => ipcRenderer.invoke('loop:update:check'),
     download: () => ipcRenderer.invoke('loop:update:download'),

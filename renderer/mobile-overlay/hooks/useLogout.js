@@ -10,12 +10,10 @@ import TokenManager from '@services/TokenManager';
 import { setToken, setUserType } from '@slices/authSlice';
 import { clearOrganizationData } from '@slices/organizationSlice';
 import { showAlert } from '@helpers/Common';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setLanguage } from '@slices/languageSlice';
 
 // Custom hook for logout functionality
 export const useLogout = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -122,9 +120,6 @@ export const useLogout = () => {
                     text: t('Ok'),
                     onPress: async () => {
                       // Navigate to Welcome screen after showing alert
-                      await AsyncStorage.removeItem("language")
-                      dispatch(setLanguage("fa"))
-                      await i18n.changeLanguage("fa");
                       if (navigation.replace) {
                         navigation.replace('Welcome');
                       } else {

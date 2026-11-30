@@ -9,13 +9,13 @@ for(const repo of [appRepo]) {
   const source=`export default function Screen({hidden}) {if(hidden)return null;return <Text testID="شناسه ثابت" title="راهنما">سلام{'جهان'}</Text>}`;
   const output=babel.transformSync(source,{filename:'Screen.jsx',configFile:false,babelrc:false,generatorOpts:{jsescOption:{minimal:true}},parserOpts:{plugins:['jsx']},plugins:[require(path.join(root,repo,'scripts/localize-ui-literals.cjs'))]}).code;
   assert.match(output,/useTranslation\(\)/); assert.ok(output.indexOf('useTranslation();')<output.indexOf('if (hidden)'));
-  assert.match(output,/testID="شناسه ثابت"/);assert.match(output,/\.t\("سلام"/);assert.match(output,/\.t\("جهان"/);
+  assert.match(output,/testID="شناسه ثابت"/);assert.match(output,/_loopTranslate\("سلام"/);assert.match(output,/_loopTranslate\("جهان"/);
  });
  test(repo+': Expo transform works for multiple translated exports in one module',()=>{
   const vm=require('node:vm');let hooks=0;
   const source='export function First(){return <Text>اول</Text>} export default function Second(){return <Text>دوم</Text>}';
   const output=babel.transformSync(source,{filename:'Screen.jsx',configFile:false,babelrc:false,presets:[require.resolve(path.join(root,babelRepo,'node_modules/babel-preset-expo'))],plugins:[require(path.join(root,repo,'scripts/localize-ui-literals.cjs'))]}).code;
-  const exports={};vm.runInNewContext(output,{exports,Text:'Text',require(name){if(name==='react-i18next')return {useTranslation(){hooks++}};if(name==='i18next')return {t:key=>'translated '+key};if(name==='react/jsx-runtime')return {jsx:(tag,props)=>props};return require(name)}});
+  const exports={};vm.runInNewContext(output,{exports,Text:'Text',require(name){if(name==='react-i18next')return {useTranslation(){hooks++;return {t:key=>'translated '+key}}};if(name==='i18next')return {t:key=>'translated '+key};if(name==='react/jsx-runtime')return {jsx:(tag,props)=>props};return require(name)}});
   assert.equal(exports.First().children,'translated اول');assert.equal(exports.default().children,'translated دوم');assert.equal(hooks,2);
  });
  test(repo+': localization hook stays outside useMemo callbacks',()=>{
@@ -26,7 +26,7 @@ for(const repo of [appRepo]) {
   const vm=require('node:vm');const calls=[];
   const source='export default function Screen({name,count}){return <Text>سلام {name} {`تعداد ${count} سفارش`}</Text>}';
   const output=babel.transformSync(source,{filename:'Screen.jsx',configFile:false,babelrc:false,presets:[require.resolve(path.join(root,babelRepo,'node_modules/babel-preset-expo'))],plugins:[require(path.join(root,repo,'scripts/localize-ui-literals.cjs'))]}).code;
-  const exports={};vm.runInNewContext(output,{exports,Text:'Text',require(name){if(name==='react-i18next')return {useTranslation(){}};if(name==='i18next')return {t(key,params){calls.push([key,params]);return key==='سلام'?'Bonjour':params.value0+' commandes'}};if(name==='react/jsx-runtime')return {jsx:(tag,props)=>props,jsxs:(tag,props)=>props};return require(name)}});
+  const exports={};vm.runInNewContext(output,{exports,Text:'Text',require(name){if(name==='react-i18next')return {useTranslation(){return {t(key,params){calls.push([key,params]);return key==='سلام'?'Bonjour':params.value0+' commandes'}}}};if(name==='react/jsx-runtime')return {jsx:(tag,props)=>props,jsxs:(tag,props)=>props};return require(name)}});
   assert.equal(exports.default({name:'Ali',count:2}).children.join(''),'Bonjour Ali 2 commandes');assert.equal(calls[1][0],'تعداد {{value0}} سفارش');assert.equal(calls[1][1].value0,2);
  });
  test(repo+': standalone system alerts translate literals without adding React hooks or changing user input',()=>{
@@ -34,6 +34,16 @@ for(const repo of [appRepo]) {
   const output=babel.transformSync("export default function notify(message){showAlert('خطا',message)}",{filename:'notify.js',configFile:false,babelrc:false,presets:[require.resolve(path.join(root,babelRepo,'node_modules/babel-preset-expo'))],plugins:[require(path.join(root,repo,'scripts/localize-ui-literals.cjs'))]}).code;
   assert.doesNotMatch(output,/useTranslation/);const exports={};vm.runInNewContext(output,{exports,showAlert:(...args)=>{captured=args},require(name){if(name==='i18next')return {t:()=> 'Erreur'};return require(name)}});
   exports.default('متن واردشده کاربر');assert.deepEqual(captured,['Erreur','متن واردشده کاربر']);
+ });
+ test(repo+': switches memoized form choices and keeps native alert buttons localized',()=>{
+  const source=`export default function Screen({ready}) {
+    const view=useMemo(()=> <Text searchPlaceholder={ready ? 'جستجو' : helperText}>{ready && 'آماده'}</Text>,[]);
+    return <Button onPress={()=>Alert.alert('خطا', message,[{text:'بستن',onPress:close}])}>{view}</Button>;
+  }`;
+  const result=babel.transformSync(source,{filename:'Screen.jsx',configFile:false,babelrc:false,parserOpts:{plugins:['jsx']},plugins:[require(path.join(root,repo,'scripts/localize-ui-literals.cjs'))]});
+  assert.deepEqual(result.metadata.loopMessages,['آماده','بستن','جستجو','خطا']);
+  assert.match(result.code,/\[_loopTranslate\]/);
+  assert.match(result.code,/onPress: close/);
  });
  test(repo+': public catalog subscription does not bypass private authorization',async()=>{
   const {createRealtimeClient}=require(path.join(root,repo==='loop-electron'?'loop-electron/renderer/mobile-overlay':repo,'services/realtime/client.js'));

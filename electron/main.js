@@ -251,19 +251,28 @@ function wireShortcuts(webContents) {
 
 /** Electron has no default right-click menu; text fields need copy/paste. */
 function wireContextMenu(webContents) {
+  const labels = { cut: 'برش', copy: 'کپی', paste: 'چسباندن', selectAll: 'انتخاب همه' };
+  webContents.ipc.on('loop:context-menu:labels', (event, values) => {
+    if (!isAppUrl(event.senderFrame?.url, APP_ORIGINS) || !values || typeof values !== 'object') return;
+    for (const key of Object.keys(labels)) {
+      const value = values[key];
+      if (typeof value === 'string' && value.trim() && value.length <= 100) labels[key] = value;
+    }
+  });
+
   webContents.on('context-menu', (_event, params) => {
     const { isEditable, selectionText, editFlags } = params;
     if (!isEditable && !selectionText) return;
 
     const template = isEditable
       ? [
-          { label: 'برش', role: 'cut', enabled: editFlags.canCut },
-          { label: 'کپی', role: 'copy', enabled: editFlags.canCopy },
-          { label: 'چسباندن', role: 'paste', enabled: editFlags.canPaste },
+          { label: labels.cut, role: 'cut', enabled: editFlags.canCut },
+          { label: labels.copy, role: 'copy', enabled: editFlags.canCopy },
+          { label: labels.paste, role: 'paste', enabled: editFlags.canPaste },
           { type: 'separator' },
-          { label: 'انتخاب همه', role: 'selectAll', enabled: editFlags.canSelectAll },
+          { label: labels.selectAll, role: 'selectAll', enabled: editFlags.canSelectAll },
         ]
-      : [{ label: 'کپی', role: 'copy', enabled: editFlags.canCopy }];
+      : [{ label: labels.copy, role: 'copy', enabled: editFlags.canCopy }];
 
     Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(webContents) });
   });

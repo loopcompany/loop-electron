@@ -58,8 +58,6 @@ import { fetchUser, emptyUser } from '@slices/userSlice';
 import { clearWallet, fetchWalletBalance, selectWalletBalance } from '@slices/walletSlice';
 import { createStyles } from '@styles/NewStyles';
 import { imageUri, mainUri } from '@services/URL';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setLanguage } from '@slices/languageSlice';
 import { AUTH_ROUTE, requiresAuth } from '@navigation/routes';
 import { homeRouteFor, resetToHome } from '@navigation/homeRoute';
 import useResponsive from '@desktop/useResponsive';
@@ -447,7 +445,6 @@ export const MenuProvider = ({ children }) => {
 
     useEffect(() => {
         dispatch(fetchContacts());
-        loadLanguage()
     }, [])
     // `state.user.data` feeds the dock's code and the menu's name. It must
     // never outlive the session it was fetched for: on sign-out (any path —
@@ -685,25 +682,6 @@ export const MenuProvider = ({ children }) => {
     // فرم‌های ورود «بازگشت» را در نوار بالای کارت خودشان دارند؛ بدون تاریخچه، به منوی شروع
     const authBack = canGoBack ? handleBack : () => navigation.navigate('OrderMenuScreen');
 
-    const changeLanguage = async (lng) => {
-        await i18n.changeLanguage(lng);
-        await AsyncStorage.setItem('language', lng);
-        dispatch(setLanguage(lng))
-    };
-    const loadLanguage = async () => {
-
-        try {
-            const language = await AsyncStorage.getItem('language');
-            if (language) {
-                dispatch(setLanguage(language));
-                i18n.changeLanguage(language);
-            } else {
-                i18n.changeLanguage('fa');
-            }
-        } catch (error) {
-            console.error('Error loading language', error);
-        }
-    };
     const toggleLanguage = openLanguagePicker;
 
     const commands = [
@@ -943,7 +921,7 @@ export const MenuProvider = ({ children }) => {
                                 <LanguageSwitch
                                     language={i18n.language}
                                     onToggle={() =>
-                                        changeLanguage(i18n.language === 'en' ? 'fa' : 'en')
+                                        openLanguagePicker()
                                     }
                                 />
 

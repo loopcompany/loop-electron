@@ -78,28 +78,44 @@ const LocationPicker = ({
   const [searchQuery, setSearchQuery] = useState('');
 
   // Load provinces on mount
-  // useEffect(() => {
-  //   fetchProvinces();
-  // }, []);
+  useEffect(() => {
+    fetchProvinces();
+  }, []);
+
+  // Auto-select Tehran province if none selected yet so cities/regions load immediately
+  useEffect(() => {
+    if (!selectedProvince?.id && provinces.length > 0 && onProvinceChange) {
+      const tehran = provinces.find((p) => String(p.title || '').includes('تهران')) || provinces[0];
+      if (tehran) onProvinceChange(tehran);
+    }
+  }, [provinces, selectedProvince?.id]);
 
   // Load cities when province changes
-  // useEffect(() => {
-  //   if (selectedProvince?.id) {
-  //     fetchCities(selectedProvince.id);
-  //   } else {
-  //     setCities([]);
-  //     setRegions([]);
-  //   }
-  // }, [selectedProvince?.id]);
+  useEffect(() => {
+    if (selectedProvince?.id) {
+      fetchCities(selectedProvince.id);
+    } else {
+      setCities([]);
+      setRegions([]);
+    }
+  }, [selectedProvince?.id]);
+
+  // Auto-select Tehran (or first city) if none selected yet
+  useEffect(() => {
+    if (selectedProvince?.id && !selectedCity?.id && cities.length > 0 && onCityChange) {
+      const tehranCity = cities.find((c) => String(c.title || '').includes('تهران')) || cities[0];
+      if (tehranCity) onCityChange(tehranCity);
+    }
+  }, [cities, selectedProvince?.id, selectedCity?.id]);
 
   // Load regions when city changes
   useEffect(() => {
-    // if (selectedCity?.id) {
-    fetchRegions(1);
-    // } else {
-    //   setRegions([]);
-    // }
-  }, []);
+    if (selectedCity?.id) {
+      fetchRegions(selectedCity.id);
+    } else {
+      setRegions([]);
+    }
+  }, [selectedCity?.id]);
 
   // Fetch all provinces
   const fetchProvinces = async () => {
@@ -277,13 +293,46 @@ const LocationPicker = ({
 
   return (
     <View>
+      {/* Province Picker */}
+      {renderPickerButton(
+        t('Province'),
+        selectedProvince,
+        () => setShowProvinceModal(true),
+        errors.province
+      )}
+      {renderModal(
+        showProvinceModal,
+        () => { setShowProvinceModal(false); setSearchQuery(''); },
+        provinces,
+        handleProvinceSelect,
+        loadingProvinces,
+        t('Select province')
+      )}
+
+      {/* City Picker */}
+      {renderPickerButton(
+        t('City'),
+        selectedCity,
+        () => setShowCityModal(true),
+        errors.city,
+        !selectedProvince
+      )}
+      {renderModal(
+        showCityModal,
+        () => { setShowCityModal(false); setSearchQuery(''); },
+        cities,
+        handleCitySelect,
+        loadingCities,
+        t('Select city')
+      )}
+
       {/* Region Picker */}
       {renderPickerButton(
         t('Region'),
         selectedRegion,
         () => setShowRegionModal(true),
         errors.region,
-        false
+        !selectedCity
       )}
       {renderModal(
         showRegionModal,

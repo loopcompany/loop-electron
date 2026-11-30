@@ -280,8 +280,8 @@ const Register = ({ navigation }) => {
       newErrors.region = t('Region is required');
     }
 
-    if (!organizationAddress || organizationAddress.length < 10) {
-      newErrors.organizationAddress = t('Address must be at least 10 characters');
+    if (!organizationAddress || organizationAddress.trim().length < 30) {
+      newErrors.organizationAddress = 'آدرس محل کار باید حداقل ۳۰ حرف داشته باشد.';
     }
 
     if (!organizationPostalCode) {

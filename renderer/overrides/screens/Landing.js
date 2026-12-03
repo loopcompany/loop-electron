@@ -7,7 +7,7 @@
  * When the mobile file changes, `npm run check:overrides` fails: port the
  * change here, then run `npm run overrides:accept`.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import { useDispatch } from 'react-redux';
 
@@ -56,6 +56,8 @@ export default function Landing({ navigation }) {
   const mountedRef=React.useRef(true);
   useEffect(()=>{mountedRef.current=true;return()=>{mountedRef.current=false;};},[]);
   const [logoMuted, setLogoMuted] = useState(false);
+  const [logoDone, setLogoDone] = useState(false);
+  const releaseMusicRef = React.useRef(null);
   // نگهبان‌های تک‌بار-بودن: هم playToEnd و هم تایم‌اوت می‌توانند مسیر را ادامه دهند.
   const startedRef = React.useRef(false);
   const settledRef = React.useRef(false);
@@ -71,7 +73,15 @@ export default function Landing({ navigation }) {
   }, []);
 
   // background music waits until the splash (and its sound) is over
-  useEffect(() => holdBackgroundMusic(), []);
+  useLayoutEffect(() => {
+    releaseMusicRef.current = holdBackgroundMusic();
+    return () => releaseMusicRef.current?.();
+  }, []);
+  useLayoutEffect(() => {
+    if (!logoDone) return;
+    releaseMusicRef.current?.();
+    releaseMusicRef.current = null;
+  }, [logoDone]);
   // Check authentication on component mount
   useEffect(() => {
 
@@ -96,6 +106,8 @@ export default function Landing({ navigation }) {
     // هم رویداد پایان ویدیو و هم تایم‌اوت می‌توانند این را صدا بزنند؛ فقط یک بار اجرا شود.
     if (startedRef.current) return;
     startedRef.current = true;
+    videoRef.current?.pause();
+    setLogoDone(true);
     try {
       // Use TokenManager to check authentication
       const authStatus = await TokenManager.isAuthenticated();
@@ -235,7 +247,7 @@ export default function Landing({ navigation }) {
         onError={checkAuthenticationStatus}
         style={{ ...fullVideo, objectFit: 'contain' }}
       />
-      <Pressable accessibilityRole="button" accessibilityLabel={logoMuted ? "پخش صدای لوگوموشن" : "قطع صدای لوگوموشن"} onPress={() => setLogoMuted((value) => !value)} style={{ position: "absolute", bottom: 24, right: 24, padding: 12, backgroundColor: "#17334f", borderRadius: 12 }}><Text style={{color:"#fff"}}>{logoMuted ? "🔇" : "🔊"}</Text></Pressable>
+      {!logoDone && <Pressable accessibilityRole="button" accessibilityLabel={logoMuted ? "پخش صدای لوگوموشن" : "قطع صدای لوگوموشن"} onPress={() => setLogoMuted((value) => !value)} style={{ position: "absolute", bottom: 24, right: 24, padding: 12, backgroundColor: "#17334f", borderRadius: 12 }}><Text style={{color:"#fff"}}>{logoMuted ? "🔇" : "🔊"}</Text></Pressable>}
     </View>
   );
 }

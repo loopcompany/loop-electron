@@ -69,7 +69,7 @@ import DesktopTitleBar, { hasCustomTitleBar } from '@desktop/DesktopTitleBar';
 import DesktopAuthPanel, { AuthCardBar } from '@desktop/DesktopAuthPanel';
 import { CosmicBackdrop } from '@desktop/EntryLayout';
 import AppWallpaper from '@desktop/Wallpaper';
-import { startBackgroundMusic, toggleBackgroundMusic, useBackgroundMusic } from '@desktop/backgroundMusic';
+import { startBackgroundMusic, toggleBackgroundMusic, useBackgroundMusic, useBackgroundMusicHeld } from '@desktop/backgroundMusic';
 import { useGlassAuth } from '@desktop/glassAuth';
 import { useDocumentFrame } from '@desktop/documentLayout';
 import { toggleTheme, useTheme } from '@desktop/theme';
@@ -375,15 +375,10 @@ export const MenuProvider = ({ children }) => {
         }
     }, [userData?.account_type, userType, t]);
 
-    const accountDisplayName = useMemo(() => {
-        const isOrganizationAccount =
-            userType === 'organization' ||
-            (!!userData?.account_type && !INDIVIDUAL_ACCOUNT_TYPES.includes(userData.account_type));
-
-        return isOrganizationAccount
-            ? userData?.organization_name
-            : userData?.name;
-    }, [userType, userData?.account_type, userData?.organization_name, userData?.name]);
+    const isOrganizationAccount = userData?.account_type
+        ? !INDIVIDUAL_ACCOUNT_TYPES.includes(userData.account_type)
+        : userType === 'organization';
+    const accountDisplayName = isOrganizationAccount ? userData?.organization_name : userData?.name;
 
 
     // صفحاتی که نباید Footer و Menu نمایش داده شود
@@ -463,7 +458,7 @@ export const MenuProvider = ({ children }) => {
     const menuItems = useMemo(() => {
 
         const baseMenuItems = [
-            { id: 1001, title: t('اسکن کارت تکنسین'), screen: 'TechnicianIdentity', image: require('@assets/icons/sections/account-menu.png') },
+
             // { id: 24, title: t("Delete Account"), screen: null, action: () => { Linking.openURL(`${mainUri}/delete-account-request`) } },
             // { id: 23, title: t("Submit order"), screen: "FolderScreen" },
             // { id: 12, title: t("Lucky Wheel"), screen: "Club", apple_check: userData?.apple_check, image:`${imageUri}/userfolder/gift.png` },
@@ -547,6 +542,7 @@ export const MenuProvider = ({ children }) => {
     const { theme } = useTheme();
     // موسیقی پس‌زمینه؛ با باز شدن برنامه شروع و تا بسته شدنش تکرار می‌شود
     const musicOn = useBackgroundMusic();
+    const musicHeld = useBackgroundMusicHeld();
 
     // ستون کناری می‌تواند به نوار آیکون جمع شود؛ انتخاب کاربر بین اجراها می‌ماند
     const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -825,9 +821,8 @@ export const MenuProvider = ({ children }) => {
                                 </Text>
                             </Pressable>
                         )}
-                        {/* موسیقی از همان لحظه‌ی باز شدن برنامه پخش می‌شود؛ صفحه‌های بدون نوار
-                            بالا (لوگو، خوش‌آمد، منوی ورود، فرم‌های ورود) هم دکمه‌ی قطع آن را دارند */}
-                        {!framed && (
+                        {/* The floating music control takes over when the intro ends. */}
+                        {!framed && !!currentRouteName && !musicHeld && (
                             <Pressable
                                 onPress={toggleBackgroundMusic}
                                 accessibilityRole="button"
@@ -867,6 +862,7 @@ export const MenuProvider = ({ children }) => {
                             isLoggingOut={isLoggingOut}
                             accountName={accountDisplayName}
                             accountType={accountTypeLabel}
+                            isOrganizationAccount={isOrganizationAccount}
                             gems={userData?.user_gems}
                             userCode={user?.code}
                             lang={i18n.language}

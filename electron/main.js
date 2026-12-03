@@ -79,7 +79,12 @@ if (!app.requestSingleInstanceLock()) {
 
 function onReady() {
   const updater = require('./updater').createUpdater(app, (state) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('loop:update:state', state);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (state.status === 'downloading') mainWindow.setProgressBar(state.progress / 100);
+      else mainWindow.setProgressBar(-1);
+      mainWindow.webContents.send('loop:update:state', state);
+      if (state.status === 'ready' && mainWindow.isMinimized()) mainWindow.flashFrame(true);
+    }
   });
   for (const operation of ['check', 'download', 'install']) {
     ipcMain.handle('loop:update:' + operation, (event) => {
@@ -120,6 +125,15 @@ function onReady() {
   });
 
   createMainWindow();
+  let quitting = false;
+  app.on('before-quit', () => { quitting = true; });
+  mainWindow.on('close', (event) => {
+    if (!quitting && updater.isDownloading()) {
+      event.preventDefault();
+      mainWindow.minimize();
+    }
+  });
+  mainWindow.on('focus', () => mainWindow.flashFrame(false));
 }
 
 function createMainWindow() {

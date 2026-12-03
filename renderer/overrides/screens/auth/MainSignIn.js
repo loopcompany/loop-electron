@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import localizedCopy from '@utils/localizedCopy';
 /**
  * DESKTOP OVERRIDE of loop-customer-mobile/screens/auth/MainSignIn.js
@@ -118,6 +119,10 @@ const formReducer = (state, action) => {
 
 export default function MainSignIn({ navigation }) {
     const [state, dispatch] = useReducer(formReducer, initialState);
+    useFocusEffect(React.useCallback(() => {
+      dispatch({ type: 'GENERATE_CAPTCHA' });
+    }, [dispatch]));
+
     const hashApp = useSelector(state => state.hashApp?.hash)
 
     const { t, i18n } = useTranslation();

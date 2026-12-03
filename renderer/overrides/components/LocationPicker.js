@@ -64,16 +64,20 @@ const LocationPicker = ({
   ); 
   // const styles = useMemo(()=> createLocalStyles(NewStyles), [NewStyles]);
   const [provinces, setProvinces] = useState([]);
-  const [cities, setCities] = useState([]);
-  const [regions, setRegions] = useState([]);
+  const [cityResult, setCityResult] = useState(null);
+  const [regionResult, setRegionResult] = useState(null);
+  const provinceId = selectedProvince?.id;
+  const cityId = selectedCity?.id;
+  const cities = cityResult?.parentId === provinceId ? cityResult?.items || [] : [];
+  const regions = regionResult?.parentId === cityId ? regionResult?.items || [] : [];
+  const loadingCities = !!provinceId && cityResult?.parentId !== provinceId;
+  const loadingRegions = !!cityId && regionResult?.parentId !== cityId;
 
   const [showProvinceModal, setShowProvinceModal] = useState(false);
   const [showCityModal, setShowCityModal] = useState(false);
   const [showRegionModal, setShowRegionModal] = useState(false);
 
   const [loadingProvinces, setLoadingProvinces] = useState(false);
-  const [loadingCities, setLoadingCities] = useState(false);
-  const [loadingRegions, setLoadingRegions] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -90,32 +94,32 @@ const LocationPicker = ({
     }
   }, [provinces, selectedProvince?.id]);
 
-  // Load cities when province changes
+  // Each response belongs to its parent selection. Ignore requests superseded by a new choice.
   useEffect(() => {
-    if (selectedProvince?.id) {
-      fetchCities(selectedProvince.id);
-    } else {
-      setCities([]);
-      setRegions([]);
+    if (!provinceId) {
+      setCityResult(null);
+      return;
     }
-  }, [selectedProvince?.id]);
+    const controller = new AbortController();
+    loadOptions(`provinces/${provinceId}/cities`, 'cities', provinceId, controller, setCityResult);
+    return () => controller.abort();
+  }, [provinceId]);
 
-  // Auto-select Tehran (or first city) if none selected yet
   useEffect(() => {
-    if (selectedProvince?.id && !selectedCity?.id && cities.length > 0 && onCityChange) {
-      const tehranCity = cities.find((c) => String(c.title || '').includes('تهران')) || cities[0];
-      if (tehranCity) onCityChange(tehranCity);
-    }
-  }, [cities, selectedProvince?.id, selectedCity?.id]);
+    if (selectedCity?.id || !cities.length || !onCityChange) return;
+    const defaultCity = cities.find((city) => city.title === 'تهران') || cities[0];
+    onCityChange(defaultCity);
+  }, [cities, selectedCity?.id, onCityChange]);
 
-  // Load regions when city changes
   useEffect(() => {
-    if (selectedCity?.id) {
-      fetchRegions(selectedCity.id);
-    } else {
-      setRegions([]);
+    if (!cityId) {
+      setRegionResult(null);
+      return;
     }
-  }, [selectedCity?.id]);
+    const controller = new AbortController();
+    loadOptions(`cities/${cityId}/regions`, 'regions', cityId, controller, setRegionResult);
+    return () => controller.abort();
+  }, [cityId]);
 
   // Fetch all provinces
   const fetchProvinces = async () => {
@@ -145,69 +149,39 @@ const LocationPicker = ({
     }
   };
 
-  // Fetch cities for a province
-  const fetchCities = async (provinceId) => {
-    setLoadingCities(true);
+  const loadOptions = async (path, key, parentId, controller, setResult) => {
+    const { signal } = controller;
+    let items = [];
     try {
       const token = await AsyncStorage.getItem('userToken');
-      const headers = {
-        'Accept': 'application/json'
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await axios.get(`${uri}/locations/provinces/${provinceId}/cities`, { headers });
-      if (response.data.success) {
-        setCities(response.data.data.cities);
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const { data } = await axios.get(`${uri}/locations/${path}`, { headers, signal });
+      if (data.success && Array.isArray(data.data?.[key])) {
+        items = data.data[key];
       }
     } catch (error) {
-      console.error('Error fetching cities:', error);
-      setCities([]);
-    } finally {
-      setLoadingCities(false);
+      if (!signal.aborted) console.error(`Error fetching ${key}:`, error);
     }
-  };
-
-  // Fetch regions for a city
-  const fetchRegions = async (cityId) => {
-    setLoadingRegions(true);
-    try {
-      const token = await AsyncStorage.getItem('userToken');
-      const headers = {
-        'Accept': 'application/json'
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await axios.get(`${uri}/locations/cities/${cityId}/regions`, { headers });
-      if (response.data.success) {
-        setRegions(response.data.data.regions);
-      }
-    } catch (error) {
-      console.error('Error fetching regions:', error);
-      setRegions([]);
-    } finally {
-      setLoadingRegions(false);
-    }
+    if (!signal.aborted) setResult({ parentId, items });
   };
 
   // Handle province selection
   const handleProvinceSelect = (province) => {
-    onProvinceChange(province);
-    // Reset city and region when province changes
-    onCityChange(null);
-    onRegionChange(null);
+    if (province.id !== provinceId) {
+      onProvinceChange(province);
+      onCityChange(null);
+      onRegionChange(null);
+    }
     setShowProvinceModal(false);
     setSearchQuery('');
   };
 
   // Handle city selection
   const handleCitySelect = (city) => {
-    onCityChange(city);
-    // Reset region when city changes
-    onRegionChange(null);
+    if (city.id !== cityId) {
+      onCityChange(city);
+      onRegionChange(null);
+    }
     setShowCityModal(false);
     setSearchQuery('');
   };
@@ -246,7 +220,7 @@ const LocationPicker = ({
   );
 
   // Render selection modal
-  const renderModal = (visible, onClose, items, onSelect, loading, title) => {
+  const renderModal = (visible, onClose, items, onSelect, loading, title, selectedItem) => {
     const list = filterItems(items);
     return (
       <Dialog visible={visible} onClose={onClose} icon="location-outline" title={title} width={480}>
@@ -257,7 +231,6 @@ const LocationPicker = ({
             onChangeText={setSearchQuery}
             placeholder={t('Search...')}
             placeholderTextColor={surface.faint}
-            autoFocus
             style={[NewStyles.text10, desk.searchInput, dir.align]}
           />
         </View>
@@ -271,9 +244,9 @@ const LocationPicker = ({
             <Text style={[desk.stateText, dir.light]}>{t('No results found.')}</Text>
           </View>
         ) : (
-          <ScrollView style={desk.list} contentContainerStyle={{ gap: 4 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={desk.list} contentContainerStyle={{ gap: 4 }}>
             {list.map((item) => {
-              const on = selectedRegion?.id === item.id;
+              const on = String(selectedItem?.id) === String(item.id);
               return (
                 <Pressable
                   key={item.id}
@@ -306,7 +279,8 @@ const LocationPicker = ({
         provinces,
         handleProvinceSelect,
         loadingProvinces,
-        t('Select province')
+        t('Select province'),
+        selectedProvince
       )}
 
       {/* City Picker */}
@@ -323,7 +297,8 @@ const LocationPicker = ({
         cities,
         handleCitySelect,
         loadingCities,
-        t('Select city')
+        t('Select city'),
+        selectedCity
       )}
 
       {/* Region Picker */}
@@ -340,7 +315,8 @@ const LocationPicker = ({
         regions,
         handleRegionSelect,
         loadingRegions,
-        t('Select region')
+        t('Select region'),
+        selectedRegion
       )}
     </View>
   );

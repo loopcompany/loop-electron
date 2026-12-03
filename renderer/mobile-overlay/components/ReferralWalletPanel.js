@@ -51,9 +51,11 @@ export default function ReferralWalletPanel() {
     <TouchableOpacity accessibilityRole="button" onPress={load}><Text style={styles.link}>دریافت اطلاعات تازه</Text></TouchableOpacity>
     {summary?.is_agent && <>
       <Text style={styles.text}>قابل برداشت: {money(summary.available_balance)}</Text>
-      <Text style={styles.text}>در انتظار تسویه و اختتام: {money(summary.pending_balance)}</Text>
+      <Text style={styles.text}>در انتظار تسویهٔ سفارش: {money(summary.pending_order_settlement_balance ?? summary.pending_balance)}</Text>
+      {summary.pending_admin_approval_balance != null && <Text style={styles.text}>در انتظار تأیید ادمین: {money(summary.pending_admin_approval_balance)}</Text>}
+      {summary.reserved_withdrawal_balance != null && <Text style={styles.text}>برداشت شبا در جریان: {money(summary.reserved_withdrawal_balance)}</Text>}
       <Text style={styles.text}>حداقل برداشت شبا: {money(summary.min_withdraw_amount)}</Text>
-      <Text style={styles.text}>پورسانت پس از تسویهٔ کامل و بسته‌شدن پرونده، قابل برداشت می‌شود.</Text>
+      <Text style={styles.text}>پورسانت پس از تسویهٔ کامل سفارش و تأیید ادمین قابل برداشت می‌شود.</Text>
       <View style={styles.row}>{[['sheba','برداشت به شبا'],['offset','انتقال به کیف پول لوپ']].map(([key,label]) =>
         <TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:method===key}} disabled={busy} style={[styles.button, method===key && styles.selected]} onPress={()=>setMethod(key)}><Text style={styles.text}>{label}</Text></TouchableOpacity>)}</View>
       <TextInput accessibilityLabel="مبلغ برداشت پورسانت به تومان" placeholder="مبلغ به تومان" placeholderTextColor="#a9b4c5" keyboardType="numeric" value={amount} onChangeText={setAmount} style={styles.input} editable={!busy} />

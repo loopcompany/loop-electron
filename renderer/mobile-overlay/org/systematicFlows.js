@@ -36,18 +36,15 @@ const sectionIcon = {
   criticalInfra: require('@assets/icons/sections/critical-infra.png'),
 };
 
-// تصاویر کاشی‌های صفحه‌ی «انتخاب سیستماتیک»: همان تصاویر اصلی که کارفرما داده است
-// (روی سرور: category/*.png و userfolder/TrashV.png). تا ۱۴۰۵/۰۹/۰۲ آیکون‌های
-// بازطراحی‌شده‌ی سرمه‌ای نمایش داده می‌شد. برای نمایش فوری فقط اندازه کوچک شده
-// (۵۱۲ پیکسل WebP)؛ ظاهر دست‌نخورده است. منطبق با org/systematicFlows.js در اپ کاربر.
+// Numbered category artwork supplied for the Windows edition.
 const deviceIcon = {
-  laptop: require('@assets/icons/systematic/laptop.webp'),
-  monitor: require('@assets/icons/systematic/monitor.webp'),
-  case: require('@assets/icons/systematic/case.webp'),
-  allInOne: require('@assets/icons/systematic/all-in-one.webp'),
-  printer: require('@assets/icons/systematic/printer.webp'),
-  hardDisk: require('@assets/icons/systematic/hard-disk.webp'),
-  trash: require('@assets/icons/systematic/trash.webp'),
+  laptop: require('@assets/icons/systematic/laptop.png'),
+  monitor: require('@assets/icons/systematic/monitor.png'),
+  case: require('@assets/icons/systematic/case.png'),
+  allInOne: require('@assets/icons/systematic/all-in-one.png'),
+  printer: require('@assets/icons/systematic/printer.png'),
+  hardDisk: require('@assets/icons/systematic/hard-disk.png'),
+  trash: require('@assets/icons/systematic/trash.png'),
 };
 
 // ---------------------------------------------------------------------------
@@ -61,7 +58,7 @@ export const SYSTEMATIC_CATEGORIES = [
     id: 'user_account',
     title: 'حساب کاربری',
     subtitle: 'User Account',
-    image: require('@assets/icons/systematic/account.webp'),
+    image: require('@assets/icons/systematic/account.png'),
     // این کاشی مرحله‌ای ندارد و مستقیم صفحه‌ی حساب کاربری موجود را باز می‌کند.
     screen: 'Profile',
   },
@@ -151,7 +148,7 @@ const monitorLogoMap = {
   'dell': require('@assets/icons/brands/monitor/Dell.png'),
   'fotor': require('@assets/icons/brands/monitor/Fotor.png'),
   'gigabyte': require('@assets/icons/brands/monitor/Gigabyte.png'),
-  'gplus': require('@assets/icons/brands/monitor/GPlus.png'),
+  'g_plus': require('@assets/icons/brands/monitor/GPlus.png'),
   'horizon': require('@assets/icons/brands/monitor/Horizon.png'),
   'hp': require('@assets/icons/brands/monitor/HP.png'),
   'huawei': require('@assets/icons/brands/monitor/Huawei.png'),
@@ -169,7 +166,7 @@ const monitorLogoMap = {
   'nec': require('@assets/icons/brands/monitor/NEC.png'),
   'nexar': require('@assets/icons/brands/monitor/Nexar.png'),
   'philips_badge': require('@assets/icons/brands/monitor/Philips_Badge.png'),
-  'philips_wordmark': require('@assets/icons/brands/monitor/Philips_Wordmark.png'),
+  'philips': require('@assets/icons/brands/monitor/Philips_Wordmark.png'),
   'pixio': require('@assets/icons/brands/monitor/Pixio.png'),
   'samsung': require('@assets/icons/brands/monitor/Samsung.png'),
   'sam': require('@assets/icons/brands/monitor/SAM.png'),
@@ -775,7 +772,7 @@ export const SYSTEMATIC_FLOWS = {
       id: 'brand',
       title: 'برند پرینتر / کپی',
       hint: 'برند دستگاه چاپ یا کپی خود را انتخاب کنید.',
-      icon: deviceIcon.printer,
+      icon: require('@assets/icons/sections/printer-brand.png'),
       type: 'brands',
       brands: PRINTER_BRANDS,
       required: true,
@@ -784,7 +781,7 @@ export const SYSTEMATIC_FLOWS = {
       id: 'model',
       title: 'مدل پرینتر / کپی',
       hint: 'مدل دقیق دستگاه و شماره سریال آن را وارد کنید.',
-      icon: deviceIcon.printer,
+      icon: require('@assets/icons/sections/printer-model.png'),
       type: 'fields',
       fields: [
         { id: 'model', placeholder: 'مدل دستگاه' },

@@ -1,3 +1,4 @@
+import axios from 'axios';
 import useProfileRelogin from '@hooks/useProfileRelogin';
 import AddressBuildingFields from '@components/AddressBuildingFields';
 /**
@@ -37,7 +38,7 @@ import DatePickerModal from '@components/DatePickerModal';
 import { Ionicons } from '@expo/vector-icons';
 import OrganizationProfile from './OrganizationProfile';
 import * as ImagePicker from 'expo-image-picker';
-import { imageUri } from '@services/URL';
+import { imageUri, uri } from '@services/URL';
 import { createStyles } from '@styles/NewStyles';
 import LocationPicker from '@components/LocationPicker';
 import { fetchUser } from '@slices/userSlice';
@@ -67,7 +68,7 @@ const groupCard = (value) =>
     (value || '').replace(/\D/g, '').slice(0, 16).padEnd(16, '•').replace(/(.{4})(?=.)/g, '$1 ');
 
 // فیلدهایی که validateForm خطا می‌گیرد → تبی که آن فیلد در آن است
-const ERROR_TABS = [['name', 'personal'], ['last_name', 'personal'], ['email', 'personal'], ['region_id', 'address']];
+const ERROR_TABS = [['name', 'personal'], ['last_name', 'personal'], ['email', 'personal'], ['postal_code', 'personal'], ['region_id', 'address']];
 
 
 export default function Profile() {
@@ -83,11 +84,9 @@ export default function Profile() {
     const { logoutWithConfirmation, logoutFromAllDevicesWithConfirmation, isLoggingOut } = useLogout();
   const profileRelogin=useProfileRelogin('individual');
     const [datePickerModal, setDatePickerModal] = useState(false);
-    const [checkingUserType, setCheckingUserType] = useState(true);
-    const [userType, setUserType] = useState(null);
     const [pickedImageUri, setPickedImageUri] = useState(null);
-    // Get user type from Redux
-    const userTypeFromRedux = useSelector(state => state.auth.userType);
+    const [selectedProvince, setSelectedProvince] = useState(null);
+    const [selectedCity, setSelectedCity] = useState(null);
     const user = useSelector(state => state.user?.data)
     const token = useSelector(state => state.auth?.token)
     // Profile data states 
@@ -162,22 +161,17 @@ export default function Profile() {
         return fullUrl;
     };
 
-    // Check user type on mount
-    useEffect(() => {
-        if (user?.account_type) {
-            setUserType(user?.account_type)
-        }
-    }, [user?.account_type]);
+    const accountType = user?.account_type;
+    const isIndividual = accountType === 'individual' || accountType === 'indiviual';
 
-
-    // Load profile data on component mount
+    // Load the individual profile only after its account type is known.
     useEffect(() => {
-        if (userType === 'individual' || !userType) {
+        if (isIndividual) {
             loadProfile();
             loadAutoLoginStatus();
             generateCaptcha(); // Generate a fresh captcha on component mount
         }
-    }, [userType]);
+    }, [isIndividual]);
 
     // Load auto-login status
     const loadAutoLoginStatus = async () => {
@@ -293,6 +287,27 @@ export default function Profile() {
             showToastOrAlert(t('Error loading profile information'));
         }
     };
+    const savedRegionId = typeof profileData.region_id === 'object' ? null : profileData.region_id;
+    useEffect(() => {
+        if (!savedRegionId) return;
+        const controller = new AbortController();
+        axios.get(`${uri}/locations/details`, {
+            params: { region_id: savedRegionId },
+            signal: controller.signal,
+        }).then(({ data }) => {
+            if (controller.signal.aborted || !data.data?.region) return;
+            const { province, city, region } = data.data;
+            setSelectedProvince(province);
+            setSelectedCity(city);
+            setProfileData((previous) => previous.region_id === savedRegionId
+                ? { ...previous, region_id: region }
+                : previous);
+        }).catch((error) => {
+            if (!controller.signal.aborted) console.warn('Could not load the saved region', error);
+        });
+        return () => controller.abort();
+    }, [savedRegionId]);
+
     const validateForm = () => {
         const errors = {};
 
@@ -310,6 +325,9 @@ export default function Profile() {
         }
 
 
+        if (!String(profileData.postal_code ?? '').trim()) {
+            errors.postal_code = t('Postal code is required');
+        }
         if (!profileData.region_id) {
             errors.region_id = t('Please select your region.');
         }
@@ -647,12 +665,12 @@ export default function Profile() {
     }, [errorTxt]);
 
     // Show loading while checking user type
-    if (!user?.account_type) {
+    if (!accountType) {
         return <Loader />;
     }
 
     // Show OrganizationProfile for organization users (its own desktop override)
-    if (userType !== 'individual') {
+    if (!isIndividual) {
         return <OrganizationProfile />;
     }
 
@@ -835,7 +853,7 @@ export default function Profile() {
                                     <Field label={t('Landline Number')}>
                                         <TextField icon="call-outline" unit="021" placeholder={t('Landline Number')} keyboardType="number-pad" value={profileData.phone_number} onChangeText={setField('phone_number')} />
                                     </Field>
-                                    <Field label={t('Postal Code')}>
+                                    <Field label={t('Postal Code')} required error={errorTxt?.postal_code}>
                                         <TextField icon="mail-unread-outline" placeholder={t('Postal Code')} keyboardType="number-pad" value={profileData.postal_code} onChangeText={setField('postal_code')} />
                                     </Field>
                                 </FieldGrid>
@@ -848,13 +866,14 @@ export default function Profile() {
                             <PanelGroup title={t('District')} hint={copy.districtHint} icon="map-outline">
                                 <Field required error={errorTxt?.region_id && t(errorTxt?.region_id)}>
                                     <LocationPicker
-                                        selectedProvince={null}
-                                        selectedCity={null}
-                                        selectedRegion={profileData.region_id}
-                                        onProvinceChange={() => {}}
-                                        onCityChange={() => {}}
+                                        selectedProvince={selectedProvince}
+                                        selectedCity={selectedCity}
+                                        selectedRegion={typeof profileData.region_id === 'object' ? profileData.region_id : null}
+                                        onProvinceChange={setSelectedProvince}
+                                        onCityChange={setSelectedCity}
                                         onRegionChange={(region) => {
-                                            setField('region_id')(region);
+                                            setField('region_id')(region || '');
+                                            if (region && selectedCity) setField('city')(selectedCity.title);
                                         }}
                                         errors={{}}
                                         required={true}

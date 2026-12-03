@@ -41,6 +41,7 @@ function createUpdater(app, notify, dependencies = {}) {
   let release, readyFile, downloading;
   const publish = value => notify?.(value);
   return {
+    isDownloading: () => Boolean(downloading),
     async check() {
       const query = new URLSearchParams({ app: 'desktop', platform: 'windows', variant, version });
       const result = await request(ORIGIN + '/api/app-updates/check?' + query, async response => {
@@ -59,6 +60,7 @@ function createUpdater(app, notify, dependencies = {}) {
       fs.mkdirSync(root, { recursive: true });
       const partial = path.join(root, name + '.part');
       downloading = (async () => {
+        publish({ status: 'downloading', progress: 0 });
         try {
           await request(selected.url, response => new Promise((resolve, reject) => {
             const output = fs.createWriteStream(partial, { flags: 'w', mode: 0o600 });

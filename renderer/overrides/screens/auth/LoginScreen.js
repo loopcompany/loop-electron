@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import localizedCopy from '@utils/localizedCopy';
 /**
  * DESKTOP OVERRIDE of loop-customer-mobile/screens/auth/LoginScreen.js
@@ -116,6 +117,10 @@ const formReducer = (state, action) => {
 
 export default function LoginScreen({ navigation }) {
   const [state, dispatch] = useReducer(formReducer, initialState);
+  useFocusEffect(React.useCallback(() => {
+    dispatch({ type: 'GENERATE_CAPTCHA' });
+  }, [dispatch]));
+
   const reduxDispatch = useDispatch();
   const { t, i18n } = useTranslation();
   const copy = localizedCopy(COPY.fa,COPY.en,i18n.language);

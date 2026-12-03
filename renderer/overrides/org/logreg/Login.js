@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import localizedCopy from '@utils/localizedCopy';
 /**
  * DESKTOP OVERRIDE of loop-customer-mobile/org/logreg/Login.js
@@ -90,7 +91,12 @@ const Login = ({ navigation }) => {
     return result;
   };
 
-  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha());
+  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha);
+  useFocusEffect(React.useCallback(() => {
+    setDisplayedCaptcha(generateCaptcha());
+    setSecurityCode('');
+  }, []));
+
 
   // "Remember password": restore the saved credentials so the form comes back
   // pre-filled. Nothing read these keys before, which is why ticking the box

@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import localizedCopy from '@utils/localizedCopy';
 /**
  * DESKTOP OVERRIDE of loop-customer-mobile/org/logreg/Register.js
@@ -184,12 +185,14 @@ const Register = ({ navigation }) => {
     return result;
   };
 
-  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha());
-
-  // Initialize captcha on component mount
-  useEffect(() => {
+  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha);
+  useFocusEffect(React.useCallback(() => {
     setDisplayedCaptcha(generateCaptcha());
-  }, []);
+    setSecurityCode('');
+  }, []));
+
+
+
 
   // Validation functions
   const validateNationalCode = (code) => {

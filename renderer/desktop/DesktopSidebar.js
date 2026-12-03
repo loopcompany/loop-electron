@@ -37,6 +37,7 @@ import { getFontFamily } from '@theme/Typography';
  * @param {boolean} props.isLoggingOut
  * @param {string} [props.accountName]
  * @param {string} props.accountType
+ * @param {boolean} props.isOrganizationAccount
  * @param {string|number} [props.gems]
  * @param {string} [props.userCode]
  * @param {string} props.lang
@@ -60,6 +61,7 @@ export default function DesktopSidebar({
   isLoggingOut,
   accountName,
   accountType,
+  isOrganizationAccount,
   gems,
   userCode,
   lang,
@@ -151,7 +153,9 @@ export default function DesktopSidebar({
       </View>
     );
 
-  const initial = (accountName || '').trim().charAt(0);
+  const accountIcon = isOrganizationAccount
+    ? require('./assets/company-tower.png')
+    : require('./assets/person-male.png');
 
   return (
     <View
@@ -276,11 +280,7 @@ export default function DesktopSidebar({
           >
             <View style={styles.avatarRing}>
               <View style={styles.avatar}>
-                {initial ? (
-                  <Text style={[styles.avatarText, bold]}>{initial}</Text>
-                ) : (
-                  <Ionicons name="person" size={16} color={palette.navy800} />
-                )}
+                <Image source={accountIcon} style={styles.accountIcon} resizeMode="contain" />
               </View>
             </View>
             {!collapsed && (
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#fff6cc',
   },
-  avatarText: { color: palette.navy800, fontSize: 15 },
+  accountIcon: { width: 30, height: 30 },
   profileText: { flex: 1, minWidth: 0, gap: 2 },
   profileName: { color: palette.white, fontSize: 13.5 },
   chips: { alignItems: 'center', gap: 6 },

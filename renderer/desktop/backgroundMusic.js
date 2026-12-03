@@ -110,12 +110,14 @@ export function toggleBackgroundMusic() {
  */
 export function holdBackgroundMusic() {
   held = true;
+  listeners.forEach((listener) => listener());
   if (audio && !audio.paused) {
     clearInterval(fadeTimer);
     audio.pause();
   }
   return () => {
     held = false;
+    listeners.forEach((listener) => listener());
     startBackgroundMusic();
   };
 }
@@ -133,4 +135,8 @@ const subscribe = (listener) => {
 /** `true` while the music is switched on. */
 export function useBackgroundMusic() {
   return useSyncExternalStore(subscribe, () => enabled, () => enabled);
+}
+
+export function useBackgroundMusicHeld() {
+  return useSyncExternalStore(subscribe, () => held, () => held);
 }

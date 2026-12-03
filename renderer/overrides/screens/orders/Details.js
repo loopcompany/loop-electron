@@ -518,6 +518,7 @@ function Details({ route, navigation }) {
         return (details.length > 0 ? `${details.join(' ')}` : '');
     })();
     const settlementBalance = data?.payment_method === 'remaining' ? data?.remaining_amount : null;
+    const pendingReceipt = Number(data?.pending_receipt_amount ?? 0);
     const payable = settlementBalance ?? (totalDiscountedPrice < Number(minPrice?.price) ? totalDiscountedPrice + 200000 : totalDiscountedPrice);
     const basePrice = Number(data?.technician_price ?? data?.pakar_price) || 0;
 
@@ -956,7 +957,11 @@ function Details({ route, navigation }) {
                                             <Text style={[ds.payMuted, dir.light]}>{t("Your wallet balance")}</Text>
                                             <Text style={[ds.payMuted, dir.bold]}>{formatPrice(walletBalance)} {t("Tomans")}</Text>
                                         </View>
-                                        {data?.payment_status == 0 ? (
+                                        {pendingReceipt > 0 ? (
+                                            <Notice dir={dir} kind="info" icon="time-outline">
+                                                {`${t('در انتظار تأیید ادمین')}: ${formatPrice(pendingReceipt)} ${t('Tomans')}`}
+                                            </Notice>
+                                        ) : data?.payment_status == 0 ? (
                                             <View style={[ds.payActions, dir.row]}>
                                                 <DButton title={t("Online payment")} icon="globe-outline" variant="gold" size="lg" loading={loadingGateway} onPress={gatewayPayment} />
                                                 <DButton title={t("Deduct cost from wallet")} icon="wallet-outline" variant="primary" size="lg" loading={loadingWallet} onPress={walletPayment} />
